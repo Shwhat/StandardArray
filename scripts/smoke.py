@@ -1,5 +1,6 @@
 """Smoke test an isolated StandardArray installation seeded with DesignHub test data."""
 
+from argparse import ArgumentParser
 from base64 import b64encode
 from getpass import getpass
 from hashlib import sha256
@@ -59,6 +60,10 @@ def token(html, name):
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--prepare-draft", action="store_true",
+                        help="Generate a sample and leave it as an editable draft for browser testing.")
+    args = parser.parse_args()
     secret = os.environ.get("CAD_SMOKE_PASSWORD") or getpass("CAD pilot password: ")
     seed_password = os.environ.get("DESIGNHUB_SMOKE_PASSWORD") or getpass("DesignHub seed password: ")
     credentials = f'{os.environ.get("CAD_USER", "engineer")}:{secret}'
@@ -80,6 +85,14 @@ def main():
     assert all(files.values()), "PLM generated an empty file"
     print("PLM generated and downloaded FCStd, STEP and STL.")
 
+    if args.prepare_draft:
+        hub = Client(hub_address)
+        hub.sign_in("editor1", seed_password)
+        label = f"StandardArray browser CAD pilot {uuid4().hex[:8]}"
+        record, _ = create_draft(hub, files, label)
+        print(f"Draft {record} is ready. Sign in as editor1 and enter {record} in the FreeCAD workspace.")
+        return
+
     cad = Client(cad_address, credentials)
     cad.request("/vnc.html")
     name = f"smoke-{uuid4().hex}.FCStd"
@@ -97,9 +110,7 @@ def main():
     archive_in_designhub(hub_address, seed_password, files, f"CAD pilot {name[6:14]}")
 
 
-def archive_in_designhub(hub_address, seed_password, files, label):
-    hub = Client(hub_address)
-    hub.sign_in("editor1", seed_password)
+def create_draft(hub, files, label):
     created = hub.json("/api/items", "POST",
                        {"item": {"type": "part", "kind": "production", "title": label,
                                  "space": "SP-0001"}})
@@ -116,6 +127,14 @@ def archive_in_designhub(hub_address, seed_password, files, label):
     draft["item"]["files"] = attachments
     hub.json(path, "PUT", {"item": draft["item"], "base": draft["hash"], "comment": "Attach CAD files"})
 
+    return record, attachments
+
+
+def archive_in_designhub(hub_address, seed_password, files, label):
+    hub = Client(hub_address)
+    hub.sign_in("editor1", seed_password)
+    record, attachments = create_draft(hub, files, label)
+    path = "/api/items/" + record
     approver = Client(hub_address)
     approver_id = approver.sign_in("appr1", seed_password)["id"]
     change = hub.json("/api/change-orders", "POST",
