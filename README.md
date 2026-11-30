@@ -2,14 +2,18 @@
 
 StandardArray installs [DesignHub](https://github.com/Shwhat/DesignHub), [DesignHubPLM](https://github.com/Shwhat/DesginHubPLM) and [FreeCAD](https://github.com/FreeCAD/FreeCAD) together. Each application keeps its own source repository. See the [integration specification](docs/SPEC.md).
 
+## Deploy with Dockhand
+
+Import this repository in Dockhand as a Git stack. Follow the [Dockhand install and auto-sync guide](docs/DOCKHAND.md).
+
 ## Start the pilot
 
 Use an x86-64 Linux Docker host or Docker Desktop in Linux container mode with Docker Compose and BuildKit. Allow at least 15 GB of free disk space for the images and build cache. Download the versioned StandardArray bundle from GitHub on the Docker host:
 
 ```sh
-curl -fL https://github.com/Shwhat/StandardArray/archive/refs/tags/v0.1.2.tar.gz -o standardarray-v0.1.2.tar.gz
-tar -xzf standardarray-v0.1.2.tar.gz
-cd StandardArray-0.1.2
+curl -fL https://github.com/Shwhat/StandardArray/archive/refs/tags/v0.1.3.tar.gz -o standardarray-v0.1.3.tar.gz
+tar -xzf standardarray-v0.1.3.tar.gz
+cd StandardArray-0.1.3
 ```
 
 The first build fetches the pinned PLM commit directly from GitHub. The Docker host needs internet access for installation. Steady-state use is local.
@@ -59,7 +63,7 @@ Files in the CAD workspace are working copies. DesignHub holds the controlled re
 
 ## Upgrade an existing StandardArray pilot
 
-Copy your existing `.env` into the extracted release directory. Keep the same Compose project name to reuse the volumes. Run `docker compose up -d --build --wait`, then `docker compose up -d --no-deps --force-recreate proxy` to apply the new CAD routes. Include the SolidCraft override in each command if it is enabled.
+Copy your existing `.env` into the extracted release directory. Keep the same Compose project name to reuse the volumes. Run `docker compose up -d --build --wait`. The proxy image includes the routing configuration and rebuilds when it changes. Include the SolidCraft override in each command if it is enabled.
 
 ## Try SolidCraft
 
