@@ -1,0 +1,23 @@
+services:
+  solidcraft:
+    build:
+      context: .
+      dockerfile: containers/SolidCraft.Dockerfile
+    restart: unless-stopped
+    networks: [solidcraft]
+
+  proxy:
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${SOLIDCRAFT_PORT:-8445}:8445"
+    configs:
+      - source: solidcraft_proxy
+        target: /etc/caddy/extra/solidcraft.caddy
+    networks: [solidcraft]
+
+configs:
+  solidcraft_proxy:
+    file: ./containers/solidcraft-proxy.caddy
+
+networks:
+  solidcraft:
+    internal: true

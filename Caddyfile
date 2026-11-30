@@ -1,0 +1,51 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+:443 {
+	tls /secrets/tls.crt /secrets/tls.key
+	encode zstd gzip
+	request_body {
+		max_size 600MB
+	}
+	reverse_proxy designhub:8080 {
+		flush_interval -1
+	}
+}
+
+:80 {
+	redir https://{host}:{$DESIGNHUB_PORT}{uri} permanent
+}
+
+(cad_auth) {
+	tls /secrets/tls.crt /secrets/tls.key
+	basic_auth {
+		{$CAD_USER} {$CAD_PASSWORD_HASH}
+	}
+}
+
+:8443 {
+	import cad_auth
+	@workspace path / /upload /files/*
+	handle @workspace {
+		reverse_proxy freecad:8081 {
+			header_up -Authorization
+		}
+	}
+	handle {
+		reverse_proxy freecad:6080 {
+			header_up -Authorization
+			header_up -Cookie
+		}
+	}
+}
+
+:8444 {
+	import cad_auth
+	reverse_proxy plm:8080 {
+		header_up -Authorization
+	}
+}
+
+import /etc/caddy/extra/*.caddy

@@ -1,0 +1,150 @@
+name: standardarray
+
+services:
+  # Creates the database password, TLS certificate and baseline signing key
+  # on first start. Existing files are kept.
+  init:
+    image: ghcr.io/shwhat/designhub:2.1.0@sha256:45ab4abf6538fb732b53d2685b7912d2de911b27ecd118ec850b310704dbbf62
+    command: ["init-secrets"]
+    user: "0:0"
+    volumes:
+      - secrets:/secrets
+    restart: "no"
+
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: designhub
+      POSTGRES_USER: designhub
+      POSTGRES_PASSWORD_FILE: /secrets/db_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - secrets:/secrets:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U designhub -d designhub"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  designhub:
+    image: ghcr.io/shwhat/designhub:2.1.0@sha256:45ab4abf6538fb732b53d2685b7912d2de911b27ecd118ec850b310704dbbf62
+    restart: unless-stopped
+    environment:
+      DESIGNHUB_DB_HOST: postgres
+      # auto marks the session cookie secure for requests that arrive over HTTPS
+      DESIGNHUB_SECURE_COOKIE: auto
+      DESIGNHUB_PDF_URL: http://pdf:3000
+      TZ: America/Los_Angeles
+    volumes:
+      - repo:/data
+      - backups:/backups
+      - secrets:/secrets:ro
+    networks:
+      - default
+      - pdf
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  # Renders PDF exports with headless Chromium. It sits on an internal
+  # network with no internet access, opens only the files DesignHub sends,
+  # and runs no JavaScript.
+  pdf:
+    image: gotenberg/gotenberg:8-chromium@sha256:a03fb9f9a7db6e1ff9b798137f3d9f60601ded73fe626b10fa72c920360b0efd
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --chromium-allow-list=^file:///tmp/.*
+      - --chromium-disable-javascript=true
+      - --api-timeout=120s
+      - --log-level=warn
+    networks:
+      - pdf
+
+  freecad:
+    build:
+      context: .
+      target: desktop
+    init: true
+    restart: unless-stopped
+    shm_size: 1gb
+    networks: [cad]
+    volumes:
+      - cad_workspace:/work
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  plm:
+    build:
+      context: .
+      target: plm
+      additional_contexts:
+        plm_source: "${PLM_SOURCE:-https://github.com/Shwhat/DesginHubPLM.git#737f9e6f58541ffcfcd582aa425c676a4ec79d3d}"
+    init: true
+    restart: unless-stopped
+    networks: [plm]
+    volumes:
+      - plm_database:/app/instance
+      - plm_projects:/app/nanoplm/static/projects
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/all-products"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  proxy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${DESIGNHUB_HTTP_PORT:-8080}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${DESIGNHUB_PORT:-443}:443"
+      - "${BIND_ADDRESS:-127.0.0.1}:${FREECAD_PORT:-8443}:8443"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PLM_PORT:-8444}:8444"
+    environment:
+      CAD_USER: "${CAD_USER:-engineer}"
+      CAD_PASSWORD_HASH: "${CAD_PASSWORD_HASH:?Set CAD_PASSWORD_HASH in .env}"
+      DESIGNHUB_PORT: "${DESIGNHUB_PORT:-443}"
+    networks: [default, cad, plm]
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - secrets:/secrets:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - designhub
+
+configs:
+  caddyfile:
+    file: ./Caddyfile
+
+networks:
+  default:
+  pdf:
+    internal: true
+
+  cad:
+    internal: true
+  plm:
+    internal: true
+
+volumes:
+  repo:
+  pgdata:
+  backups:
+  secrets:
+  caddy_data:
+  caddy_config:
+  cad_workspace:
+  plm_database:
+  plm_projects:

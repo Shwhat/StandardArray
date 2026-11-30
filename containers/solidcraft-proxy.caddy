@@ -1,0 +1,7 @@
+:8445 {
+	import cad_auth
+	reverse_proxy solidcraft:8080 {
+		header_up -Authorization
+		header_up -Cookie
+	}
+}

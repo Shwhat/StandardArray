@@ -1,0 +1,32 @@
+name: Upstream CAD updates
+
+on:
+  schedule:
+    - cron: '29 18 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare pinned builds with stable releases
+        run: |
+          check() {
+            repo="$1"
+            pin="$2"
+            latest="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
+            if [ "${latest#v}" = "${pin#v}" ]; then
+              printf '%s is current at %s.\n' "$repo" "$pin" >> "$GITHUB_STEP_SUMMARY"
+            else
+              printf '%s has a candidate update from %s to %s.\n' "$repo" "$pin" "$latest" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning title=CAD update available::$repo $latest is available. Verify the combined stack before changing the pin."
+            fi
+          }
+          check FreeCAD/FreeCAD "$(sed -n 's/^ARG FREECAD_VERSION=//p' Dockerfile)"
+          check tangency-labs/solidcraft "$(sed -n 's/^ARG SOLIDCRAFT_VERSION=//p' containers/SolidCraft.Dockerfile)"
