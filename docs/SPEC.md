@@ -50,7 +50,7 @@ The proposed baseline uses Docker Compose on a Linux VM with the existing Design
 
 ### Browser CAD editors
 
-FreeCAD is the first editor. A DesignHub draft opens a working copy in a private browser session. Saving to DesignHub requires permission to edit the target draft and a check that the draft has not changed or been released since it was opened. A disconnected browser must be able to resume the session or recover its last saved work. Background PLM exports run in the PLM container. The first pilot uses a single access-protected desktop and manual file transfer. Private per-user sessions and direct save to draft are rollout requirements.
+FreeCAD is the first editor. A DesignHub draft opens a working copy in a private browser session. Saving to DesignHub requires permission to edit the target draft and a check that the draft has not changed or been released since it was opened. A disconnected browser must be able to resume the session or recover its last saved work. Background PLM exports run in the PLM container. The meeting pilot uses a single access-protected desktop. An engineer signs in to DesignHub, enters the draft item number in the CAD workspace, and can open and save the native attachment without transferring files by hand. Private per-user workspaces are a team rollout requirement.
 
 SolidCraft is a candidate second editor. Its WebAssembly build can be served with StandardArray, and its same-origin editor embed exposes document import, export and save acknowledgement. Evaluate a pinned build with a representative single-part design before adding it to the supported stack. A linked assembly needs a separate dependency test. See the [SolidCraft browser API](https://github.com/tangency-labs/solidcraft/blob/main/docs/browser-api.md).
 

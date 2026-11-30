@@ -2,6 +2,7 @@ import hmac
 import os
 from pathlib import Path
 import secrets
+import subprocess
 from tempfile import NamedTemporaryFile
 
 from flask import Flask, abort, redirect, render_template_string, request, send_from_directory, session, url_for
@@ -23,6 +24,18 @@ body{max-width:48rem;margin:3rem auto;padding:0 1.5rem;font:1rem/1.6 system-ui;c
 input,button{font:inherit}li{margin-block:.4rem}
 </style>
 <h1>FreeCAD Workspace</h1>
+<h2>Edit a DesignHub draft</h2>
+<p><a id="hub-signin" target="_blank" rel="noopener">Open DesignHub to sign in</a>, then enter a draft item with one FreeCAD model.</p>
+<form id="cad-draft" data-hub-port="{{ hub_port }}" data-csrf="{{ csrf }}">
+<label for="cad-record">DesignHub item</label>
+<input id="cad-record" name="record" required maxlength="40" placeholder="100001-001">
+<button>Load draft in FreeCAD</button>
+</form>
+<p id="cad-status" role="status"></p>
+<p><a id="cad-desktop" href="/vnc.html?autoconnect=1&amp;resize=scale" target="_blank" rel="noopener" hidden>Switch to FreeCAD desktop</a>
+<button id="cad-save" type="button" disabled>Save to draft</button></p>
+<script src="/cad.js" defer></script>
+<h2>Standalone workspace</h2>
 <p><a href="/vnc.html?autoconnect=1&amp;resize=scale">Open FreeCAD</a></p>
 <p>Upload a model to open from <code>/work</code> in FreeCAD. Save edits in that folder, then download the file to attach to a DesignHub draft.</p>
 <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
@@ -47,7 +60,12 @@ def home():
                    if supported(path) and path.is_file() and not path.is_symlink())
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe()
-    return render_template_string(PAGE, files=files, csrf=session["csrf"])
+    return render_template_string(PAGE, files=files, csrf=session["csrf"], hub_port=os.environ.get("DESIGNHUB_PORT", "443"))
+
+
+@app.get("/cad.js")
+def editor_script():
+    return send_from_directory(Path(__file__).parent, "cad.js")
 
 
 @app.post("/upload")
@@ -72,6 +90,9 @@ def upload():
             abort(409, "A file with this name already exists. Rename your upload and try again.")
         finally:
             staged.unlink()
+    if request.form.get("launch") == "1" and destination.suffix.lower() == ".fcstd":
+        subprocess.Popen(["/opt/freecad/AppRun", str(destination)])
+        return "", 204
     return redirect(url_for("home"), code=303)
 
 

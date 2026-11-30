@@ -74,6 +74,8 @@ services:
     init: true
     restart: unless-stopped
     shm_size: 1gb
+    environment:
+      DESIGNHUB_PORT: ""
     networks: [cad]
     volumes:
       - cad_workspace:/work

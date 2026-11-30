@@ -27,7 +27,14 @@
 
 :8443 {
 	import cad_auth
-	@workspace path / /upload /files/*
+	    @hub path /hub/api/me /hub/api/items/* /hub/api/files /hub/api/records/*/files/*
+    handle @hub {
+        uri strip_prefix /hub
+        reverse_proxy designhub:8080 {
+            header_up -Authorization
+        }
+    }
+    @workspace path / /upload /files/* /cad.js
 	handle @workspace {
 		reverse_proxy freecad:8081 {
 			header_up -Authorization

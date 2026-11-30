@@ -7,9 +7,9 @@ StandardArray installs [DesignHub](https://github.com/Shwhat/DesignHub), [Design
 Use an x86-64 Linux Docker host or Docker Desktop in Linux container mode with Docker Compose and BuildKit. Allow at least 15 GB of free disk space for the images and build cache. Download the versioned StandardArray bundle from GitHub on the Docker host:
 
 ```sh
-curl -fL https://github.com/Shwhat/StandardArray/archive/refs/tags/v0.1.0.tar.gz -o standardarray-v0.1.0.tar.gz
-tar -xzf standardarray-v0.1.0.tar.gz
-cd StandardArray-0.1.0
+curl -fL https://github.com/Shwhat/StandardArray/archive/refs/tags/v0.1.1.tar.gz -o standardarray-v0.1.1.tar.gz
+tar -xzf standardarray-v0.1.1.tar.gz
+cd StandardArray-0.1.1
 ```
 
 The first build fetches the pinned PLM commit directly from GitHub. The Docker host needs internet access for installation. Steady-state use is local.
@@ -27,13 +27,20 @@ The first build fetches the pinned PLM commit directly from GitHub. The Docker h
 
 For a pilot on a remote VM, keep the loopback binding and forward the HTTPS ports using SSH, or configure a trusted LAN interface and certificate before inviting users. The FreeCAD workspace has one desktop session and one shared working folder for the pilot. Use it for one engineer at a time. Team rollout requires per-user sessions and workspaces with DesignHub-backed authorization.
 
-## Work with a draft
+## Edit a DesignHub draft in browser FreeCAD
 
-1. In PLM, select **FreeCAD-Produkte**, choose the sample and select **Wizard starten**. Download the native model and exports.
-2. Upload the native model to the FreeCAD workspace, select **Open FreeCAD**, then open the file from `/work`. If the template opens with the body hidden, select it in the model tree and press Space. Save edits to that folder and download the revised file from the workspace page. Regenerate exports when the model changes.
-3. In DesignHub, attach the editable model and its matching exports to a draft revision and save. Use **Native design files** and **3D model** respectively. Release the revision through DesignHub change control.
+Open DesignHub and the FreeCAD workspace on the same hostname, using their separate HTTPS ports. For the meeting example, use an editable part or assembly draft with one native FCStd attachment.
 
+1. Sign in to DesignHub. In the FreeCAD workspace, enter the item number and choose **Load draft in FreeCAD**. The workspace copies the attachment and opens it in FreeCAD.
+2. Select **Switch to FreeCAD desktop**. If FreeCAD shows the first-run setup, select **Done** and switch to the model tab. Edit the model and save it in FreeCAD. If the template body is hidden, select it in the tree and press Space.
+3. Return to the workspace tab and choose **Save to draft**. Refresh the item in DesignHub to see the updated native attachment. The application rejects the save if the draft changed or was released while the working copy was open.
+
+Use the existing review and release workflow after updating any STEP or STL derivatives. PLM remains available to generate the initial native model and exports. The standalone workspace also supports manual transfers.
 Files in the CAD workspace are working copies. DesignHub holds the controlled revisions. The PLM SQLite database and generated files persist in volumes. The legacy wizard keeps its product list in memory, so custom wizard records reset on restart.
+
+## Upgrade from v0.1.0
+
+Copy your existing `.env` into the extracted release directory. Keep the same Compose project name to reuse the volumes. Run `docker compose up -d --build --wait`, then `docker compose up -d --no-deps --force-recreate proxy` to apply the new CAD routes. Include the SolidCraft override in each command if it is enabled.
 
 ## Try SolidCraft
 

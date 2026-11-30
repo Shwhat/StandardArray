@@ -21,7 +21,7 @@ FROM freecad AS desktop
 RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb x11vnc novnc websockify openbox x11-utils python3-flask python3-waitress \
     && rm -rf /var/lib/apt/lists/*
-COPY containers/start-desktop.sh containers/workspace.py /opt/standardarray/
+COPY containers/start-desktop.sh containers/workspace.py containers/cad.js /opt/standardarray/
 ENV DISPLAY=:99 WORKSPACE=/work
 USER cad
 WORKDIR /work
