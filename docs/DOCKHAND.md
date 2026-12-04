@@ -12,10 +12,10 @@ In Dockhand, select your server and create a stack **From Git**. StandardArray p
 | Compose file path | compose.yaml |
 | Context directory | repository root |
 | Build images on deploy | On |
-| Auto-sync | On |
-| Schedule | Your preferred interval, for example `*/15 * * * *` |
+| Auto-sync | Off for customer pilot; optional for development |
+| Schedule | Only if auto-sync is approved, for example `*/15 * * * *` |
 
-Keep the build cache enabled. The stack builds FreeCAD, PLM, and the proxy on your server and pulls the pinned DesignHub image. Use Git auto-sync to deploy changes to the Compose file, application builds, and component pins together. Use the same stack name to preserve the existing named volumes.
+Keep the build cache enabled. The stack builds FreeCAD, PLM, and the proxy on your server and pulls the pinned DesignHub image. Git sync deploys changes to the Compose file, application builds, and component pins together. For customer use, select an approved release or stable revision where supported and keep auto-sync disabled until a controlled release policy is agreed. See the [customer deployment guide](CUSTOMER-DEPLOYMENT.md). Use the same stack name to preserve the existing named volumes.
 
 ## Set the stack variables
 
@@ -36,10 +36,10 @@ If another service on the server already uses port 80 or 443, set an available h
 ## Deploy and test
 
 1. Select **Deploy**. The first deployment downloads the official Linux FreeCAD build and builds the application images. Future Git syncs can use the build cache.
-2. In the DesignHub container console, run `designhub setup-admin`. To use demo accounts, run `designhub seed` on this fresh StandardArray stack.
+2. In the DesignHub container console, run `designhub setup-admin`. To use demo accounts, run `designhub seed` only on a disposable test stack, not on customer production data.
 3. Open `https://SERVER-IP` for DesignHub, `https://SERVER-IP:8443` for FreeCAD, and `https://SERVER-IP:8444` for PLM. Use the same hostname or IP for all three services. The stack initially uses a self-signed certificate. Keep it on your trusted network.
 4. Use the [draft workflow](../README.md#edit-a-designhub-draft-in-browser-freecad) to load and save a model. The stack supplies one CAD desktop for testing.
 
-Dockhand auto-sync deploys new commits to the tracked branch. This Compose stack uses builds for the StandardArray-specific services, so Git sync with **Build images on deploy** is the update mechanism for those services.
+When enabled, Dockhand auto-sync deploys new commits to the tracked branch. This Compose stack uses builds for the StandardArray-specific services, so Git sync with **Build images on deploy** is the update mechanism for those services.
 
 [Dockhand Git integration manual](https://dockhand.pro/manual/#git-integration)

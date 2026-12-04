@@ -2,6 +2,85 @@
 
 StandardArray installs [DesignHub](https://github.com/Shwhat/DesignHub), [DesignHubPLM](https://github.com/Shwhat/DesginHubPLM) and [FreeCAD](https://github.com/FreeCAD/FreeCAD) together. Each application keeps its own source repository. See the [integration specification](docs/SPEC.md).
 
+## System architecture
+
+The dedicated Linux VM hosts Docker Engine and Dockhand (installed separately). StandardArray owns the Compose stack and version pins; each application retains its own source repository. DesignHub is the system of record for controlled engineering revisions. FreeCAD and the legacy PLM wizard supply CAD editing and generation, not independent release authority.
+
+```mermaid
+flowchart TB
+    User["Engineer browser"]
+    Admin["Deployment administrator"]
+    Git["StandardArray Git repository"]
+    subgraph VM["Dedicated Linux VM"]
+        Dock["Dockhand"]
+        subgraph Stack["Docker Compose: standardarray"]
+            Init["One-time initialization"]
+            Proxy["Caddy HTTPS reverse proxy"]
+            DH["DesignHub - controlled revisions and permissions"]
+            FC["FreeCAD - browser desktop and workspace"]
+            PLM["DesignHubPLM - template generation and headless FreeCAD"]
+            PDF["Gotenberg - PDF rendering"]
+            DB[("PostgreSQL")]
+            Files[("DesignHub attachments and backups")]
+            Work[("CAD working copies")]
+            Legacy[("PLM SQLite and generated files")]
+            Secrets[("Generated secrets and TLS material")]
+            Init --> Secrets
+            Secrets --> Proxy
+            Secrets --> DH
+            Secrets --> DB
+            Proxy -->|"443 / DesignHub API"| DH
+            Proxy -->|"8443 / shared CAD login"| FC
+            Proxy -->|"8444 / shared CAD login"| PLM
+            DH <--> DB
+            DH <--> Files
+            DH -->|"Internal PDF network"| PDF
+            FC <--> Work
+            PLM <--> Legacy
+        end
+        Dock -.->|"Deploy and manage stack"| Stack
+    end
+    Admin --> Dock
+    Git -.->|"Approved revision and build context"| Dock
+    User -->|"HTTPS - same hostname"| Proxy
+    Backup[("External encrypted backup storage")]
+    Stack -.->|"Consistent backups - operator configured"| Backup
+```
+
+The browser mediates draft load/save through the Caddy DesignHub API route; there is no direct FreeCAD-to-DesignHub database connection. The CAD, PLM and PDF backends use isolated internal networks as defined in [compose.yaml](compose.yaml). SolidCraft is optional and not part of the default stack. External backups are an operational requirement, not a service provisioned by Compose.
+
+## Engineering workflow
+
+```mermaid
+flowchart TD
+    A["Create or open DesignHub draft"]
+    B{"CAD starting point?"}
+    C["Generate native FCStd and STEP/STL via PLM wizard"]
+    D["Upload native file and derivatives to draft"]
+    E["Load editable draft in browser FreeCAD"]
+    F["Edit and save working copy"]
+    G{"Draft still editable and unchanged?"}
+    H["Save native file back to draft"]
+    I["Resolve conflict or open new editable revision"]
+    J["Regenerate and attach required derivatives"]
+    K["DesignHub review and release"]
+    L["Retrieve exact released revision files"]
+    M["Create new draft for design change"]
+    A --> B
+    B -->|"Template generation"| C --> D
+    B -->|"Existing native attachment"| E
+    B -->|"New manual model"| F
+    D --> E --> F --> G
+    G -->|"Yes - authorized draft save"| H
+    G -->|"No - reject save"| I --> A
+    H --> J --> K --> L
+    L --> M --> A
+```
+
+The new-manual-model path assumes the working file is associated with an editable draft before saving it back; otherwise use manual upload. PLM-to-DesignHub attachment transfer is manual in the baseline workflow (the smoke script automates test preparation). Fully automated production generation and private per-user CAD sessions are future work; see the [integration specification](docs/SPEC.md).
+
+For a fresh customer VM, follow the [customer deployment and handover guide](docs/CUSTOMER-DEPLOYMENT.md) for sizing, security, approved updates, backup/recovery and acceptance tests.
+
 ## Deploy with Dockhand
 
 Import this repository in Dockhand as a Git stack. Follow the [Dockhand install and auto-sync guide](docs/DOCKHAND.md).
